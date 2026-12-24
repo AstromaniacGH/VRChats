@@ -1,4 +1,4 @@
-"""Gets the photos ready for the world. Every poster has its own folder in photos/; its number says which poster it is.
+"""Gets the photos ready for the world. Every poster has its own folder in photos/; its number says which one it is.
 Makes site/01-1.jpg (poster 1, photo 1) and so on, plus list.txt: update number | how many photos each poster has."""
 import pathlib, re, shutil, sys, zipfile
 from PIL import Image, ImageOps
@@ -7,10 +7,20 @@ import pillow_heif
 pillow_heif.register_heif_opener()
 EACH = 8                         # the world shows up to 8 photos on a poster
 KINDS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".bmp"}
-POSTERS = ["Lounge left", "Lounge right", "Nebula Room right", "Nebula Room left", "Moon Room left", "Moon Room right",
-           "Orbit Room right", "Orbit Room left", "Deep Sky Room right", "Deep Sky Room left", "Bunk Room left", "Bunk Room right",
-           "Comet Room right", "Comet Room left", "Galley left", "Galley right"]
+POSTERS = ["Lounge left", "Lounge right", "Galley left", "Galley right"]
 photos, site = pathlib.Path("photos"), pathlib.Path("site")
+
+start = sorted(pathlib.Path(".").glob("start-over*.zip"))   # a whole new set, folders and all: only when uploaded under this name
+if start:
+    shutil.rmtree(photos, ignore_errors=True)
+for z in start:
+    with zipfile.ZipFile(z) as f:
+        for m in f.infolist():
+            to = photos / pathlib.PurePosixPath(m.filename.replace("\\", "/"))
+            if to.suffix.lower() in KINDS and ".." not in to.parts:
+                to.parent.mkdir(parents=True, exist_ok=True)
+                to.write_bytes(f.read(m))
+    z.unlink()
 
 folders = {}
 for n, name in enumerate(POSTERS, 1):
@@ -26,11 +36,6 @@ for z in sorted([*photos.rglob("*.zip"), *pathlib.Path(".").glob("*.zip")]):
             if pathlib.Path(name).suffix.lower() in KINDS:
                 (z.parent / name).write_bytes(f.read(m))
     z.unlink()
-
-for p in sorted(photos.glob("frame*-*.*")):        # the first photos were named by poster
-    m = re.match(r"frame(\d+)-(\d+)", p.name)
-    if m and int(m[1]) in folders:
-        p.replace(folders[int(m[1])] / f"{m[2]}{p.suffix.lower()}")
 
 shutil.rmtree(site, ignore_errors=True)
 site.mkdir()
